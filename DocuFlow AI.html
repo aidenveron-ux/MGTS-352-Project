@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DocuFlow AI</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef1f5;--panel:#fff;--ink:#14213d;--mute:#5b6577;--line:#d3d9e3;--acc:#1d4ed8;--accx:#fff;--warn:#8a5300;--warnbg:#fdecc8;--bad:#a4222a;--badbg:#fbdcdc;--ok:#0f7a4d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1420;--panel:#172033;--ink:#e6ebf5;--mute:#9aa6bd;--line:#2c3850;--acc:#6b9cff;--accx:#0e1420;--warn:#f2c36b;--warnbg:#3d2d0c;--bad:#ff9a9f;--badbg:#431b1e;--ok:#6fdca5;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+main{max-width:980px;margin:0 auto;padding:24px 20px 60px}
+h1{margin:0 0 4px;font-size:24px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:26px;text-align:center;cursor:pointer;display:block}
+.drop.over,.drop:hover{border-color:var(--acc)}
+.drop b{display:block;font-size:16px;margin-bottom:2px}
+.drop input{display:none}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;max-width:100%}
+button{cursor:pointer}button.p{background:var(--acc);color:var(--accx);border-color:var(--acc);font-weight:500;padding:10px 18px}
+button.p:disabled{opacity:.45;cursor:not-allowed}
+button.l{background:none;border:0;color:var(--mute);text-decoration:underline;padding:2px 4px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.item{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;background:var(--panel)}
+.item.flag{border-color:var(--warn)}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.orig{font-weight:500;word-break:break-all}
+.fields{display:grid;grid-template-columns:90px 1.4fr 1.2fr 1.2fr;gap:10px}
+@media(max-width:700px){.fields{grid-template-columns:1fr 1fr}}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.fields input,.fields select{width:100%}
+.out{margin-top:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all;background:var(--bg);border-radius:6px;padding:7px 10px}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:5px 9px;font-size:13px;margin-top:8px}
+.msg{padding:8px 12px;border-radius:6px;margin-top:10px;font-size:14px;background:var(--badbg);color:var(--bad)}
+.note{color:var(--mute);font-size:13px}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.item{cursor:pointer}.item input,.item select,.item button,.item details{cursor:auto}
+button.orig{text-align:left;color:var(--ink);text-decoration:none;font-weight:500;padding:0;word-break:break-all}
+#pv{width:min(820px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:14px}
+#pvb{overflow:auto;max-height:calc(90vh - 90px);margin-top:10px}
+.spin{color:var(--mute);font-size:13px}
+h2{font-size:16px;margin:0 0 10px}
+.seg{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.seg button.on{background:var(--acc);color:var(--accx);border-color:var(--acc)}
+#nm{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px}
+#nm input{width:100%}
+.dep{display:flex;gap:4px;align-items:center}
+</style></head><body>
+<main>
+<h1>DocuFlow AI</h1>
+<p class="sub">Add client PDFs. DocuFlow reads each one, suggests a standard name, and lets you correct it before you download everything as a zip.</p>
+<div class="card" id="setup"><h2>1. Who are these documents for?</h2>
+<div class="seg" id="seg"></div><div id="nm"></div>
+<button id="adddep">+ Add dependant</button>
+<p class="note" id="setmsg" style="margin:10px 0 0"></p>
+<p class="note" style="margin:6px 0 0">Only the names entered here can be assigned to a document. Spell them as they appear on the paperwork.</p></div>
+<div class="card" id="upcard"><h2>2. Add documents</h2>
+<label class="drop" id="drop" for="files"><b>Choose PDF files or drop them here</b><span class="note">Digital PDFs only. Use synthetic or anonymized documents in this demo.</span><input id="files" type="file" multiple accept=".pdf,application/pdf"></label>
+<div id="err"></div></div>
+<div id="list"></div>
+<div class="card" id="act" style="display:none"><div class="bar"><button class="p" id="zip">Create zip</button><button class="l" id="clear">Clear all</button><span class="note" id="zmsg"></span></div>
+<p class="note" style="margin:10px 0 0">The zip contains one folder named after the client (or both partners) with every renamed file. Save it to your firm’s secure file server. Suggested names are unverified until you check them.</p></div>
+</main>
+<dialog id="pv"><div class="bar" style="justify-content:space-between"><b id="pvt" style="word-break:break-all"></b><button id="pvx">Close</button></div><div id="pvb"></div></dialog>
+<script>
+const TYPES=["T4","T4A","T5","Donation receipt","Medical expense receipt","Bank statement","Invoice / business receipt","Other / unrecognized"];
+const SHORT={"T4":"T4","T4A":"T4A","T5":"T5","Donation receipt":"Donation-Receipt","Medical expense receipt":"Medical-Receipt","Bank statement":"Bank-Statement","Invoice / business receipt":"Invoice","Other / unrecognized":"Other"};
+const KW={"T4":[/\bT4\b/i,/employment income/i,/statement of remuneration/i,/employer/i,/box 14/i],
+"T4A":[/\bT4A\b/i,/pension, retirement, annuity/i,/fees for services/i,/pension or superannuation/i,/lump-sum payments/i],
+"T5":[/\bT5\b/i,/statement of investment income/i,/dividend/i,/interest from canadian/i,/payer/i],
+"Donation receipt":[/official donation receipt/i,/receipt for income tax purposes/i,/eligible amount/i,/\bdonor\b/i,/charity:/i,/\bdonation\s+\d/i],
+"Medical expense receipt":[/medical/i,/pharmacy/i,/prescription/i,/dental|clinic|physio/i,/patient/i],
+"Bank statement":[/bank statement/i,/opening balance/i,/closing balance/i,/account number/i,/withdrawal|deposit/i],
+"Invoice / business receipt":[/invoice/i,/receipt/i,/subtotal|gst|total due/i,/bill to/i,/qty|quantity/i]};
+const MINC=50,THR=60;
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let items=[],downloads=null,n=0;
+const slug=s=>(s||"").trim().replace(/[^A-Za-z0-9\- ]/g,"").replace(/\s+/g,"-")||"Unknown";
+const nameOf=i=>`${slug(i.year)}_${SHORT[i.type]}_${slug(i.issuer)}_${slug(i.client)}`;
+function classify(t,fields=[]){const fv=re=>((fields.find(x=>re.test(x.n))||{}).v||"");const head=t.slice(0,600);let best="Other / unrecognized",bs=0;
+for(const k in KW){const h=KW[k].reduce((s,r)=>s+(r.test(head)?2:0)+(r.test(t)?1:0),0);if(h>bs){bs=h;best=k}}
+const slip=(head.match(/\b(T4A|T4|T5)\b/)||[])[1];if(slip){best=slip;bs=8}
+const conf=slip?95:bs===0?30:Math.min(96,30+bs*10);
+const g=r=>((t.match(r)||[])[1]||"").trim().replace(/\s{2,}.*/,"").replace(/\.\s.*$/,"");
+return{type:best,conf,year:(fv(/year/i).match(/20[12]\d/)||[])[0]||g(/\b(20[12]\d)\b/),
+issuer:fv(/employers?name|payers?name|issuer/i)||g(/[\d*]{3}[- ][\d*]{3}[- ][\d*]{3}\s+[\d*]{3}[- ][\d*]{3}[- ][\d*]{3}\s+(.{3,60}?)\s+\1(?=\s)/)||g(/Clear Data\s+([A-Z0-9][^\n]{1,50}?\b(?:Inc|Ltd|Corp|Limited|LLP)\b\.?)/)||g(/(?:employer|payer|issued by|charity|pharmacy|clinic|bank|vendor)\s*:\s*([A-Za-z0-9&'\-\. ]{2,40})/i)}}
+let S={type:"Individual",main:["",""],deps:[]};
+const LAB={Individual:["Client name"],Couple:["First partner","Second partner"],Business:["Business name"]};
+const mainNames=()=>S.main.slice(0,LAB[S.type].length).map(s=>s.trim()).filter(Boolean);
+const getNames=()=>[...mainNames(),...(S.type==="Business"?[]:S.deps.map(s=>s.trim()).filter(Boolean))];
+const acct=()=>mainNames().join(" and ")||"Unknown";
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function detectClient(t,names){const T=" "+norm(t)+" ";let best="",bs=0,bp=1e9,tie=false;
+for(const n of names){const parts=norm(n).split(" ").filter(w=>w.length>1);if(!parts.length)continue;
+const hit=parts.map(w=>w.length<3?T.indexOf(" "+w+" "):T.indexOf(" "+w)).filter(p=>p>=0);const sc=hit.length/parts.length;
+if(sc<0.5)continue;const p=Math.min(...hit);
+if(sc>bs||(sc===bs&&sc===1&&p<bp)){best=n;bs=sc;bp=p;tie=false}else if(sc===bs&&sc<1){tie=true}}
+return tie&&bs<1?"":best}
+function drawSetup(){
+$("#seg").innerHTML=Object.keys(LAB).map(k=>`<button class="${k===S.type?"on":""}" data-t="${k}">${k}</button>`).join("");
+$("#nm").innerHTML=LAB[S.type].map((l,i)=>`<div><label>${l}</label><input data-m="${i}" value="${esc(S.main[i])}" placeholder="Name as shown on documents"></div>`).join("")+(S.type==="Business"?"":S.deps.map((d,i)=>`<div><label>Dependant ${i+1}</label><span class="dep"><input data-d="${i}" value="${esc(d)}" placeholder="Name as shown on documents"><button class="l" data-rd="${i}">Remove</button></span></div>`).join(""));
+$("#adddep").style.display=S.type==="Business"?"none":"inline-block"}
+$("#seg").onclick=e=>{const t=e.target.dataset.t;if(t){S.type=t;drawSetup();draw()}};
+$("#nm").addEventListener("input",e=>{const d=e.target.dataset;if(d.m!==undefined)S.main[+d.m]=e.target.value;else if(d.d!==undefined)S.deps[+d.d]=e.target.value;draw()});
+$("#nm").addEventListener("click",e=>{const r=e.target.dataset.rd;if(r!==undefined){S.deps.splice(+r,1);drawSetup();draw()}});
+$("#adddep").onclick=()=>{S.deps.push("");drawSetup();const q=$("#nm").querySelectorAll("[data-d]");q[q.length-1].focus()};
+async function readPdf(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let t="",f=[];
+for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),c=await pg.getTextContent();t+=c.items.map(x=>x.str+(x.hasEOL?"\n":" ")).join("")+"\n";
+try{(await pg.getAnnotations()).forEach(a=>{let v=a.fieldValue;if(Array.isArray(v))v=v.join(" ");v=v==null?"":String(v).replace(/[\r\n]+/g," ").trim();if(a.subtype==="Widget"&&v&&v!=="Off")f.push({n:a.fieldName||"",v})})}catch(e){}}
+return{text:t.trim(),fields:f}}
+async function add(list){$("#err").innerHTML="";const NM=getNames();if(!NM.length){$("#err").innerHTML='<div class="msg">Enter the client name in step 1 first.</div>';return}
+for(const f of list){if(!(f.type==="application/pdf"||/\.pdf$/i.test(f.name))){$("#err").innerHTML+=`<div class="msg">“${esc(f.name)}” was not added: only PDF files are supported.</div>`;continue}
+const it={id:++n,file:f,orig:f.name,year:"",type:"Other / unrecognized",issuer:"",client:"",note:"",busy:true};items.push(it);draw();
+try{const R=await readPdf(f);const t=(R.text+"\n"+R.fields.map(x=>x.v).join("\n")).trim();it.text=t;
+if(t.replace(/\s/g,"").length<MINC){it.note="No readable text found (likely a scan). Set each part of the name by hand."}
+else{const r=classify(t,R.fields);const cn=detectClient(t,NM);Object.assign(it,{year:r.year,type:r.type,issuer:r.issuer,client:cn});
+const m=[];if(r.conf<THR)m.push("The type is a low-confidence guess");if(!cn)m.push("none of the entered names was found");if(!r.year)m.push("no year found");it.note=m.length?"Please check: "+m.join(", ")+".":""}
+}catch(e){it.note="This file could not be read ("+((e&&e.message)||"unknown error")+"). Set each part of the name by hand."}
+it.busy=false;draw()}}
+function draw(){const L=$("#list"),NN=getNames(),ok=NN.length>0;
+items.forEach(i=>{if(i.client&&!NN.includes(i.client))i.client=""});
+$("#files").disabled=!ok;$("#upcard").style.opacity=ok?1:.5;$("#setmsg").textContent=ok?"":"Enter at least one name to enable uploads.";
+L.innerHTML=items.map(i=>`<div class="item${i.note?" flag":""}" data-id="${i.id}"><div class="top"><button class="l orig" data-pv="${i.id}">${esc(i.orig)}</button><span><button class="l" data-pv="${i.id}">Preview</button><button class="l" data-rm="${i.id}">Remove</button></span></div>
+${i.busy?'<div class="spin">Reading document…</div>':`<div class="fields">
+<div><label>Year</label><input data-k="year" value="${esc(i.year)}" placeholder="Unknown"></div>
+<div><label>Category</label><select data-k="type">${TYPES.map(t=>`<option${t===i.type?" selected":""}>${t}</option>`).join("")}</select></div>
+<div><label>Issuer</label><input data-k="issuer" value="${esc(i.issuer)}" placeholder="Unknown"></div>
+<div><label>Client</label><select data-k="client"><option value="">Unknown</option>${NN.map(x=>`<option${x===i.client?" selected":""}>${esc(x)}</option>`).join("")}</select></div></div>
+<div class="out" id="o${i.id}">${esc(nameOf(i))}.pdf</div>${i.note?`<div class="warn">${esc(i.note)}</div>`:""}<details style="margin-top:8px"><summary class="note">Text read from this document</summary><pre class="note" style="white-space:pre-wrap;max-height:160px;overflow:auto">${esc((i.text||"(nothing read)").slice(0,800))}</pre></details>`}</div>`).join("");
+$("#act").style.display=items.length?"block":"none";$("#zip").disabled=items.some(i=>i.busy)}
+$("#list").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;const id=+e.target.closest(".item").dataset.id,i=items.find(x=>x.id===id);i[k]=e.target.value;$("#o"+id).textContent=nameOf(i)+".pdf"});
+let pvTok=0;
+async function preview(id){const it=items.find(x=>x.id===id);if(!it)return;const tok=++pvTok,b=$("#pvb");$("#pvt").textContent=it.orig;b.innerHTML='<p class="note">Loading preview…</p>';if(!$("#pv").open)$("#pv").showModal();
+try{const pdf=await pdfjsLib.getDocument({data:await it.file.arrayBuffer()}).promise;if(tok!==pvTok)return;b.innerHTML="";
+for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.5}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;c.style.cssText="width:100%;height:auto;border:1px solid var(--line);margin-bottom:8px;background:#fff";if(tok!==pvTok)return;b.appendChild(c);await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise}}
+catch(e){if(tok===pvTok)b.innerHTML='<p class="note">A preview could not be shown for this file.</p>'}}
+$("#pvx").onclick=()=>$("#pv").close();$("#pv").addEventListener("close",()=>{pvTok++;$("#pvb").innerHTML=""});
+$("#list").addEventListener("click",e=>{const r=e.target.dataset.rm;if(r){items=items.filter(x=>x.id!==+r);draw();return}
+const p=e.target.dataset.pv;if(p){preview(+p);return}
+const c=e.target.closest(".item");if(c&&!e.target.closest("input,select,button,summary,pre,details"))preview(+c.dataset.id)});
+$("#clear").onclick=()=>{items=[];$("#zmsg").textContent="";draw()};
+$("#files").onchange=e=>{const l=[...e.target.files];e.target.value="";add(l)};
+const dz=$("#drop");["dragover","dragenter"].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add("over")}));
+["dragleave","drop"].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove("over")}));
+dz.addEventListener("drop",e=>add([...e.dataTransfer.files]));
+$("#zip").onclick=async()=>{const z=$("#zmsg");
+if(!downloads){z.textContent="Saving files is not available in this view. Open the page in a browser.";return}
+const zip=new JSZip(),used={};
+for(const i of items){const folder=slug(acct())+"/";let base=nameOf(i),nm=base+".pdf",c=2;
+while(used[folder+nm.toLowerCase()])nm=`${base}_(${c++}).pdf`;used[folder+nm.toLowerCase()]=1;zip.file(folder+nm,i.file)}
+try{const blob=await zip.generateAsync({type:"blob"});await downloads.save({filename:"DocuFlow_Documents.zip",data:blob});z.textContent=`Zip created with ${items.length} file${items.length===1?"":"s"}.`}
+catch(e){z.textContent=e&&e.code==="declined"?"Save cancelled.":"The zip could not be saved. Try again."}};
+try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}
+try{window.claude&&claude.use("downloads").then(d=>{downloads=d}).catch(()=>{})}catch(e){}
+drawSetup();draw();
+</script></body></html>
