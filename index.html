@@ -150,11 +150,10 @@ const dz=$("#drop");["dragover","dragenter"].forEach(v=>dz.addEventListener(v,e=
 ["dragleave","drop"].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove("over")}));
 dz.addEventListener("drop",e=>add([...e.dataTransfer.files]));
 $("#zip").onclick=async()=>{const z=$("#zmsg");
-if(!downloads){z.textContent="Saving files is not available in this view. Open the page in a browser.";return}
 const zip=new JSZip(),used={};
 for(const i of items){const folder=slug(acct())+"/";let base=nameOf(i),nm=base+".pdf",c=2;
 while(used[folder+nm.toLowerCase()])nm=`${base}_(${c++}).pdf`;used[folder+nm.toLowerCase()]=1;zip.file(folder+nm,i.file)}
-try{const blob=await zip.generateAsync({type:"blob"});await downloads.save({filename:"DocuFlow_Documents.zip",data:blob});z.textContent=`Zip created with ${items.length} file${items.length===1?"":"s"}.`}
+try{const blob=await zip.generateAsync({type:"blob"});if(downloads)await downloads.save({filename:"DocuFlow_Documents.zip",data:blob});else{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="DocuFlow_Documents.zip";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}z.textContent=`Zip created with ${items.length} file${items.length===1?"":"s"}.`}
 catch(e){z.textContent=e&&e.code==="declined"?"Save cancelled.":"The zip could not be saved. Try again."}};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}
 try{window.claude&&claude.use("downloads").then(d=>{downloads=d}).catch(()=>{})}catch(e){}
